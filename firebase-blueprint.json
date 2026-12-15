@@ -1,0 +1,671 @@
+{
+  "entities": {
+    "AdminClaim": {
+      "title": "AdminClaim",
+      "description": "Singleton immutable ownership lock binding the first activated Admin UID to the workspace.",
+      "type": "object",
+      "properties": {
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adminUsernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9]+([._\\-][a-z0-9]+)*$"
+        },
+        "adminEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adminUid", "adminUsernameLower", "adminEmail", "createdAt", "syncedAt"]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Registry document identifying the authorized application administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "syncedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe user profile without PII.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "displayName", "role", "createdAt", "syncedAt"]
+    },
+    "PrivateUserInfo": {
+      "title": "PrivateUserInfo",
+      "description": "Isolated PII storage for authenticated user email or synthetic account address.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "email", "syncedAt"]
+    },
+    "TeacherAccess": {
+      "title": "TeacherAccess",
+      "description": "Username-keyed (or legacy email-keyed) authorization gate verifying active teacher UID and class eligibility.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9]+([._\\-][a-z0-9]+)*$"
+        },
+        "authUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "emailLower": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "assignedClassIds": {
+          "type": "array"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "teacherId", "active", "assignedClassIds", "syncedAt"]
+    },
+    "TeacherAccount": {
+      "title": "TeacherAccount",
+      "description": "Managed teacher account profile (username-based auth, UID, NIP, class assignments) created by Admin. Never stores plaintext passwords.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9]+([._\\-][a-z0-9]+)*$"
+        },
+        "authUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "emailLower": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "assignedClassIds": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "id",
+        "name",
+        "username",
+        "usernameLower",
+        "nip",
+        "active",
+        "assignedClassIds",
+        "updatedAt",
+        "createdAt",
+        "syncedAt"
+      ]
+    },
+    "GlobalWorkspaceConfig": {
+      "title": "GlobalWorkspaceConfig",
+      "description": "Global school identity and default e-Rapor template settings managed by Admin.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeClassId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "activeTemplateId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "schoolIdentity": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "activeClassId", "activeTemplateId", "schoolIdentity", "updatedAt", "syncedAt"]
+    },
+    "WorkspaceState": {
+      "title": "WorkspaceState",
+      "description": "Per-user workspace preferences (active class and template selection).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeClassId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "activeTemplateId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "activeClassId", "activeTemplateId", "updatedAt", "syncedAt"]
+    },
+    "RaporTemplateRecord": {
+      "title": "RaporTemplateRecord",
+      "description": "Custom or OCR-extracted e-Rapor print template configuration.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source": {
+          "type": "string",
+          "enum": ["builtin", "ocr", "custom"]
+        },
+        "config": {
+          "type": "object",
+          "description": "Structured RaporTemplateConfig map"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "id", "name", "source", "config", "updatedAt", "syncedAt"]
+    },
+    "ClassDocument": {
+      "title": "ClassDocument",
+      "description": "Shared class/rombel metadata, school identity, grading weights, reminders, and assigned teacher usernames/emails.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["Fase A", "Fase B", "Fase C"]
+        },
+        "schoolIdentity": {
+          "type": "object"
+        },
+        "classIdentity": {
+          "type": "object"
+        },
+        "gradingConfig": {
+          "type": "object"
+        },
+        "reminders": {
+          "type": "array"
+        },
+        "assignedTeacherUsernames": {
+          "type": "array"
+        },
+        "assignedTeacherEmails": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "id",
+        "name",
+        "phase",
+        "schoolIdentity",
+        "classIdentity",
+        "gradingConfig",
+        "reminders",
+        "assignedTeacherEmails",
+        "updatedAt",
+        "createdAt",
+        "syncedAt"
+      ]
+    },
+    "StudentDocument": {
+      "title": "StudentDocument",
+      "description": "Student identity, attendance, P5 dimensions, and homeroom records inside a class.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "nis": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "nisn": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["L", "P"]
+        },
+        "attendanceByMonth": {
+          "type": "object"
+        },
+        "p5Dimensions": {
+          "type": "array"
+        },
+        "positiveTags": {
+          "type": "array"
+        },
+        "improvementTags": {
+          "type": "array"
+        },
+        "homeroomNote": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "ekskulRecords": {
+          "type": "array"
+        },
+        "achievements": {
+          "type": "array"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "classId",
+        "id",
+        "orderIndex",
+        "nis",
+        "nisn",
+        "name",
+        "gender",
+        "attendanceByMonth",
+        "p5Dimensions",
+        "positiveTags",
+        "improvementTags",
+        "homeroomNote",
+        "ekskulRecords",
+        "achievements",
+        "syncedAt"
+      ]
+    },
+    "SubjectDocument": {
+      "title": "SubjectDocument",
+      "description": "Subject definition, KKTP threshold, and 8 NH TP columns inside a class.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kktp": {
+          "type": "number"
+        },
+        "nhColumns": {
+          "type": "array"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "classId", "id", "orderIndex", "name", "kktp", "nhColumns", "syncedAt"]
+    },
+    "SubjectScoreDocument": {
+      "title": "SubjectScoreDocument",
+      "description": "Scores, katrol settings, reverse grading config, and e-Rapor descriptions for a subject.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gradesByStudent": {
+          "type": "object"
+        },
+        "eraporDescriptions": {
+          "type": "object"
+        },
+        "katrolFinal": {
+          "type": "object"
+        },
+        "katrolQuick": {
+          "type": "object"
+        },
+        "reverseGrading": {
+          "type": "object"
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "classId",
+        "subjectId",
+        "gradesByStudent",
+        "eraporDescriptions",
+        "katrolFinal",
+        "katrolQuick",
+        "syncedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Authorized admin registry keyed by Firebase UID."
+    },
+    "/teacherAccess/{accessKey}": {
+      "schema": { "$ref": "#/entities/TeacherAccess" },
+      "description": "Active teacher access registry keyed by normalized lowercase username (or legacy email)."
+    },
+    "/teacherAccounts/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherAccount" },
+      "description": "Teacher account records and class assignments managed by Admin."
+    },
+    "/workspaceConfig/{docId}": {
+      "schema": { "$ref": "#/entities/GlobalWorkspaceConfig" },
+      "description": "Global school identity (docId='global') and single-claim Admin lock (docId='adminClaim')."
+    },
+    "/raporTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/RaporTemplateRecord" },
+      "description": "Shared custom and OCR-extracted e-Rapor print templates."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassDocument" },
+      "description": "Top-level shared classes/rombel accessible to Admin and assigned active teachers."
+    },
+    "/classes/{classId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentDocument" },
+      "description": "Students belonging to a specific class."
+    },
+    "/classes/{classId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/SubjectDocument" },
+      "description": "Subjects belonging to a specific class."
+    },
+    "/classes/{classId}/scores/{subjectId}": {
+      "schema": { "$ref": "#/entities/SubjectScoreDocument" },
+      "description": "Subject score sheets and katrol configuration belonging to a specific class."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profile document."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateUserInfo" },
+      "description": "Isolated PII subcollection (email/account address stored only at docId='info')."
+    },
+    "/users/{userId}/workspace/{docId}": {
+      "schema": { "$ref": "#/entities/WorkspaceState" },
+      "description": "Workspace preferences (activeClassId, activeTemplateId) stored at docId='state'."
+    },
+    "/users/{userId}/raporTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/RaporTemplateRecord" },
+      "description": "Legacy admin-scoped e-Rapor templates (migration read/cleanup)."
+    },
+    "/users/{userId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassDocument" },
+      "description": "Legacy admin-scoped classes (migration read/cleanup)."
+    }
+  }
+}
