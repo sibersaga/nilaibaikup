@@ -759,7 +759,7 @@ function NilaiBaikWorkspace() {
             setCentralSyncStatus(hasSupabase ? 'error' : 'offline');
             setCentralSyncError(
               !hasSupabase
-                ? 'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (Netlify Environment Variables / AI Studio Secrets).'
+                ? 'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (Vercel Environment Variables / AI Studio Secrets).'
                 : err instanceof Error
                 ? err.message
                 : 'Gagal terhubung ke database Supabase.'
@@ -1307,7 +1307,7 @@ function NilaiBaikWorkspace() {
       } catch (err) {
         const hasSupabase = getSupabaseConfigInfo().isConfigured;
         const msg = !hasSupabase
-          ? 'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (Netlify Environment Variables / AI Studio Secrets).'
+          ? 'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (Vercel Environment Variables / AI Studio Secrets).'
           : err instanceof Error
           ? err.message
           : 'Tidak dapat menghubungi database utama.';
@@ -2697,6 +2697,7 @@ function NilaiBaikWorkspace() {
               centralSyncStatus={centralSyncStatus}
               centralRevision={centralRevision}
               centralUpdatedAt={centralUpdatedAt}
+              centralSyncError={centralSyncError}
               mainDriveSource={mainDriveSource}
               theme={theme}
               onOpenClass={(classId, target = 'dashboard') => {
@@ -3105,6 +3106,7 @@ function NilaiBaikWorkspace() {
                   centralSyncStatus={centralSyncStatus}
                   centralRevision={centralRevision}
                   centralUpdatedAt={centralUpdatedAt}
+                  centralSyncError={centralSyncError}
                   mainDriveSource={mainDriveSource}
                   onSetTheme={setTheme}
                   onChangeLayoutConfig={handleChangeWorkspaceLayout}

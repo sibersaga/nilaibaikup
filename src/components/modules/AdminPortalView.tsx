@@ -94,6 +94,7 @@ import {
 import { AutoDriveBackupCard } from '../common/AutoDriveBackupCard';
 import { ClassBackupRestoreList } from '../common/ClassBackupRestoreList';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { GoogleOAuthOriginNotice } from '../common/GoogleOAuthOriginNotice';
 import { GoogleSignInButton } from '../common/GoogleSignInButton';
 import { SupabaseConnectionCard } from '../common/SupabaseConnectionCard';
 import { getSupabaseConfigInfo } from '../../services/centralSync';
@@ -114,6 +115,7 @@ interface AdminPortalViewProps {
   centralSyncStatus?: 'loading' | 'syncing' | 'synced' | 'offline' | 'error';
   centralRevision?: number;
   centralUpdatedAt?: string;
+  centralSyncError?: string | null;
   mainDriveSource?: MainDriveDatabaseRef | null;
   theme: ThemeMode;
   onOpenClass: (classId: string, targetModule?: 'dashboard' | 'grades' | 'reports') => void;
@@ -263,6 +265,7 @@ export function AdminPortalView({
   centralSyncStatus = 'synced',
   centralRevision = 0,
   centralUpdatedAt,
+  centralSyncError = null,
   mainDriveSource = null,
   theme,
   onOpenClass,
@@ -2030,6 +2033,7 @@ export function AdminPortalView({
             <SupabaseConnectionCard
               centralSyncStatus={centralSyncStatus}
               centralRevision={centralRevision}
+              centralSyncError={centralSyncError}
               classCount={classes.length}
               isAdmin={true}
               onMigrateLocalToSupabase={onMigrateLocalToSupabase}
@@ -2127,6 +2131,10 @@ export function AdminPortalView({
                 )}
               </div>
             </div>
+
+            {!hasWorkspaceToken && (
+              <GoogleOAuthOriginNotice onNotify={onNotify} />
+            )}
 
             {mainDriveSource && (
               <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">

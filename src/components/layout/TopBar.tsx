@@ -478,10 +478,10 @@ export function TopBar({
 
                     {!resolvedIsSupabaseConfigured && (
                       <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/40 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
-                        Untuk deployment <strong>Netlify</strong>, tambahkan{' '}
+                        Untuk deployment <strong>Vercel</strong>, tambahkan{' '}
                         <code className="font-mono font-semibold">VITE_SUPABASE_ANON_KEY</code> di{' '}
-                        <strong>Site configuration → Environment variables</strong> lalu lakukan{' '}
-                        <strong>Clear cache and deploy site</strong>.
+                        <strong>Settings → Environment Variables</strong> lalu klik{' '}
+                        <strong>Redeploy</strong> (tanpa cache).
                       </div>
                     )}
 

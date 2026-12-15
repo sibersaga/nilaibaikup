@@ -146,7 +146,7 @@ export async function testSupabaseConnection(): Promise<SupabaseDiagnosticsResul
       status: 'not_configured',
       url: info.url,
       message:
-        'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (AI Studio Secrets / Netlify Environment Variables).',
+        'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (AI Studio Secrets / Vercel Environment Variables).',
     };
   }
 

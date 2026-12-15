@@ -20,6 +20,7 @@ import { SUPABASE_SCHEMA_SQL } from '../../utils/supabaseWorkspace';
 interface SupabaseConnectionCardProps {
   centralSyncStatus?: 'loading' | 'syncing' | 'synced' | 'offline' | 'error';
   centralRevision?: number;
+  centralSyncError?: string | null;
   classCount: number;
   isAdmin?: boolean;
   onMigrateLocalToSupabase?: () => Promise<void> | void;
@@ -30,6 +31,7 @@ interface SupabaseConnectionCardProps {
 export function SupabaseConnectionCard({
   centralSyncStatus = 'synced',
   centralRevision = 0,
+  centralSyncError = null,
   classCount,
   isAdmin = false,
   onMigrateLocalToSupabase,
@@ -99,13 +101,13 @@ export function SupabaseConnectionCard({
     diagnostics?.status === 'missing_tables' || diagnostics?.status === 'rls_denied';
 
   const statusHeadline = !config.isConfigured
-    ? 'Menunggu VITE_SUPABASE_ANON_KEY (Secrets / Netlify Environment Variables)'
+    ? 'Menunggu VITE_SUPABASE_ANON_KEY (Secrets / Vercel Environment Variables)'
     : diagnostics
     ? diagnostics.ok
       ? `Terhubung · Revisi #${diagnostics.revision ?? centralRevision} · ${diagnostics.classCount ?? classCount} kelas`
       : diagnostics.message
     : centralSyncStatus === 'error'
-    ? 'Koneksi Supabase perlu verifikasi skema SQL / Anon Key'
+    ? centralSyncError || 'Koneksi Supabase perlu verifikasi skema SQL / Anon Key'
     : centralSyncStatus === 'offline'
     ? 'Mode Offline · Cache lokal aktif'
     : centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'
@@ -229,8 +231,8 @@ export function SupabaseConnectionCard({
                 1) Salin dan jalankan skrip SQL ini 1x di Supabase SQL Editor.{' '}
                 2) Tambahkan <span className="font-mono font-semibold">VITE_SUPABASE_ANON_KEY</span>{' '}
                 (Anon Key proyek <span className="font-mono">{config.projectRef}</span>) pada AI Studio Secrets atau{' '}
-                <strong>Netlify → Site configuration → Environment variables</strong> lalu{' '}
-                <strong>Clear cache and deploy site</strong> (karena file <span className="font-mono">.env</span> lokal tidak ikut terunggah ke Git)
+                <strong>Vercel → Project Settings → Environment Variables</strong> lalu klik{' '}
+                <strong>Redeploy</strong> (karena file <span className="font-mono">.env</span> lokal tidak ikut terunggah ke Git)
                 {isAdmin ? ', lalu klik Uji Koneksi Supabase.' : '.'}
               </p>
             </div>

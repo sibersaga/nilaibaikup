@@ -72,6 +72,7 @@ import {
 import { AutoDriveBackupCard } from '../common/AutoDriveBackupCard';
 import { ClassBackupRestoreList } from '../common/ClassBackupRestoreList';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { GoogleOAuthOriginNotice } from '../common/GoogleOAuthOriginNotice';
 import { GoogleSignInButton } from '../common/GoogleSignInButton';
 import { SupabaseConnectionCard } from '../common/SupabaseConnectionCard';
 import { getSupabaseConfigInfo } from '../../services/centralSync';
@@ -99,6 +100,7 @@ interface SettingsViewProps {
   centralSyncStatus?: 'loading' | 'syncing' | 'synced' | 'offline' | 'error';
   centralRevision?: number;
   centralUpdatedAt?: string;
+  centralSyncError?: string | null;
   mainDriveSource?: MainDriveDatabaseRef | null;
   onSetTheme: (theme: ThemeMode) => void;
   onChangeLayoutConfig?: (next: WorkspaceLayoutConfig) => void;
@@ -168,6 +170,7 @@ export function SettingsView({
   centralSyncStatus = 'synced',
   centralRevision = 0,
   centralUpdatedAt,
+  centralSyncError = null,
   mainDriveSource = null,
   onSetTheme,
   onChangeLayoutConfig,
@@ -889,6 +892,7 @@ export function SettingsView({
             <SupabaseConnectionCard
               centralSyncStatus={centralSyncStatus}
               centralRevision={centralRevision}
+              centralSyncError={centralSyncError}
               classCount={allClasses.length}
               isAdmin={isAdmin}
               onMigrateLocalToSupabase={onMigrateLocalToSupabase}
@@ -985,6 +989,10 @@ export function SettingsView({
                 )}
               </div>
             </div>
+
+            {!hasWorkspaceToken && (
+              <GoogleOAuthOriginNotice onNotify={onNotify} />
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#17223B] border border-slate-200/80 dark:border-slate-800">

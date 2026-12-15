@@ -908,6 +908,69 @@ async function fetchGoogleUserEmailWithToken(accessToken: string): Promise<strin
   }
 }
 
+export function resolveGoogleOAuthClientId(): string {
+  const envClientId = (import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID ?? '').trim();
+  if (envClientId) return envClientId;
+  return (firebaseConfig as { oAuthClientId?: string }).oAuthClientId?.trim() ?? '';
+}
+
+export function isEmbeddedInAppWebView(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /\b(FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|Telegram|TikTok)\b|; wv\)/i.test(
+    ua
+  );
+}
+
+export function getGoogleOAuthDiagnosticInfo(): {
+  origin: string;
+  hostname: string;
+  clientId: string;
+  hasCustomClientId: boolean;
+  isEmbeddedWebView: boolean;
+  isExternalDeploymentHost: boolean;
+} {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const hostname =
+    typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+  const customId = (import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID ?? '').trim();
+  const clientId = resolveGoogleOAuthClientId();
+  const isAiStudioOrLocal =
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.run.app');
+  return {
+    origin,
+    hostname,
+    clientId,
+    hasCustomClientId: customId.length > 0,
+    isEmbeddedWebView: isEmbeddedInAppWebView(),
+    isExternalDeploymentHost: !isAiStudioOrLocal,
+  };
+}
+
+function formatGisAuthErrorMessage(rawMessage: string, clientId: string): string {
+  const lower = rawMessage.toLowerCase();
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  if (
+    lower.includes('disallowed_useragent') ||
+    lower.includes('webview') ||
+    isEmbeddedInAppWebView()
+  ) {
+    return 'Google memblokir login di browser bawaan aplikasi (seperti WhatsApp/media sosial). Buka link aplikasi di browser Chrome atau Safari lalu coba lagi.';
+  }
+  if (
+    lower.includes('origin_mismatch') ||
+    lower.includes('redirect_uri_mismatch') ||
+    lower.includes('policy') ||
+    lower.includes('invalid_request')
+  ) {
+    return `Domain ${origin} belum diizinkan pada Google OAuth Client ID (${clientId}). Daftarkan ${origin} di Authorized JavaScript origins Google Cloud Console atau atur VITE_GOOGLE_OAUTH_CLIENT_ID.`;
+  }
+  return rawMessage;
+}
+
 function requestGisToken(
   oauth2: NonNullable<
     NonNullable<NonNullable<GisWindow['google']>['accounts']>['oauth2']
@@ -921,13 +984,11 @@ function requestGisToken(
       prompt: 'select_account',
       callback: (resp) => {
         if (resp.error || !resp.access_token) {
-          reject(
-            new Error(
-              resp.error_description ||
-                resp.error ||
-                'Otorisasi Google Drive & Sheets dibatalkan.'
-            )
-          );
+          const baseMsg =
+            resp.error_description ||
+            resp.error ||
+            'Otorisasi Google Drive & Sheets dibatalkan.';
+          reject(new Error(formatGisAuthErrorMessage(baseMsg, clientId)));
           return;
         }
         resolve(resp);
@@ -945,11 +1006,9 @@ function requestGisToken(
           );
           return;
         }
-        reject(
-          new Error(
-            err.message || 'Popup otorisasi Google diblokir atau dibatalkan.'
-          )
-        );
+        const raw =
+          err.message || 'Popup otorisasi Google diblokir atau dibatalkan.';
+        reject(new Error(formatGisAuthErrorMessage(raw, clientId)));
       },
     });
     tokenClient.requestAccessToken({ prompt: 'select_account' });
@@ -960,9 +1019,17 @@ async function connectViaGoogleIdentityServices(): Promise<{
   googleEmail: string | null;
   accessToken: string | null;
 }> {
-  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId?.trim();
+  if (isEmbeddedInAppWebView()) {
+    throw new Error(
+      'Google memblokir login dari browser bawaan aplikasi (WhatsApp/media sosial). Salin link lalu buka langsung di browser Google Chrome atau Safari.'
+    );
+  }
+
+  const clientId = resolveGoogleOAuthClientId();
   if (!clientId) {
-    throw new Error('oAuthClientId belum tersedia di konfigurasi aplikasi.');
+    throw new Error(
+      'Google OAuth Client ID belum tersedia. Tambahkan VITE_GOOGLE_OAUTH_CLIENT_ID di pengaturan environment.'
+    );
   }
 
   // Request token synchronously if GIS is already loaded so browser preserves click user-activation
@@ -997,7 +1064,7 @@ async function connectViaGoogleIdentityServices(): Promise<{
 }
 
 function shouldUseDirectGisFirst(): boolean {
-  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId?.trim();
+  const clientId = resolveGoogleOAuthClientId();
   if (!clientId) return false;
   if (firebasePopupUnauthorizedForHost) return true;
   if (!ENABLE_CLOUD_FIREBASE_SYNC) return true;

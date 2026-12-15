@@ -201,7 +201,7 @@ export function getSupabaseSyncDisplayState(params: {
       label: 'Supabase Anon Key Belum Terpasang',
       description:
         params.errorMessage ||
-        'VITE_SUPABASE_ANON_KEY belum terpasang di environment build (mis. Netlify Environment Variables / AI Studio Secrets). Data tersimpan lokal.',
+        'VITE_SUPABASE_ANON_KEY belum terpasang di environment build (mis. Vercel Environment Variables / AI Studio Secrets). Data tersimpan lokal.',
     };
   }
 

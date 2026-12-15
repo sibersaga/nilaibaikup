@@ -4,17 +4,59 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 
+function pickFirstEnv(
+  env: Record<string, string>,
+  upperAliases: string[]
+): string {
+  const aliasSet = new Set(upperAliases.map((k) => k.toUpperCase()));
+  for (const alias of upperAliases) {
+    const direct = env[alias]?.trim();
+    if (direct) return direct;
+  }
+  for (const [key, val] of Object.entries(env)) {
+    if (aliasSet.has(key.toUpperCase()) && typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
   const defineFallback: Record<string, string> = {};
-  if (!env.VITE_SUPABASE_ANON_KEY && env.SUPABASE_ANON_KEY) {
+
+  const resolvedAnonKey = pickFirstEnv(env, [
+    'VITE_SUPABASE_ANON_KEY',
+    'SUPABASE_ANON_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'SUPABASE_PUBLISHABLE_KEY',
+    'VITE_SUPABASE_PUBLISHABLE_KEY',
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+  ]);
+  if (!env.VITE_SUPABASE_ANON_KEY && resolvedAnonKey) {
     defineFallback['import.meta.env.VITE_SUPABASE_ANON_KEY'] = JSON.stringify(
-      env.SUPABASE_ANON_KEY
+      resolvedAnonKey
     );
   }
-  if (!env.VITE_SUPABASE_URL && env.SUPABASE_URL) {
+
+  const resolvedSupabaseUrl = pickFirstEnv(env, [
+    'VITE_SUPABASE_URL',
+    'SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_URL',
+  ]);
+  if (!env.VITE_SUPABASE_URL && resolvedSupabaseUrl) {
     defineFallback['import.meta.env.VITE_SUPABASE_URL'] = JSON.stringify(
-      env.SUPABASE_URL
+      resolvedSupabaseUrl
+    );
+  }
+
+  const resolvedGoogleClientId = pickFirstEnv(env, [
+    'VITE_GOOGLE_OAUTH_CLIENT_ID',
+    'GOOGLE_OAUTH_CLIENT_ID',
+  ]);
+  if (!env.VITE_GOOGLE_OAUTH_CLIENT_ID && resolvedGoogleClientId) {
+    defineFallback['import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID'] = JSON.stringify(
+      resolvedGoogleClientId
     );
   }
 
