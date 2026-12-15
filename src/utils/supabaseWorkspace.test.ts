@@ -6,6 +6,7 @@ import {
   buildSupabaseGlobalRow,
   classifySupabaseError,
   DEFAULT_SUPABASE_URL,
+  getSupabaseSyncDisplayState,
   normalizeSupabaseProjectUrl,
   rowsToCentralSnapshot,
   SUPABASE_GLOBAL_ROW_ID,
@@ -99,4 +100,44 @@ test('normalizeSupabaseProjectUrl strips /rest/v1/ paths and preserves clean ori
     DEFAULT_SUPABASE_URL
   );
   assert.equal(normalizeSupabaseProjectUrl(''), DEFAULT_SUPABASE_URL);
+});
+
+test('getSupabaseSyncDisplayState reports accurate real-time states for top bar indicator', () => {
+  const missingKey = getSupabaseSyncDisplayState({
+    isConfigured: false,
+    isBrowserOnline: true,
+    syncStatus: 'offline',
+    errorMessage: 'VITE_SUPABASE_ANON_KEY belum terpasang.',
+  });
+  assert.equal(missingKey.tone, 'not_configured');
+  assert.equal(missingKey.shortLabel, 'Anon Key Kosong');
+
+  const pendingSync = getSupabaseSyncDisplayState({
+    isConfigured: true,
+    isBrowserOnline: true,
+    syncStatus: 'synced',
+    hasPendingChanges: true,
+    revision: 12,
+  });
+  assert.equal(pendingSync.tone, 'syncing');
+
+  const realtimeSynced = getSupabaseSyncDisplayState({
+    isConfigured: true,
+    isBrowserOnline: true,
+    syncStatus: 'synced',
+    hasPendingChanges: false,
+    revision: 12,
+    realtimeConnected: true,
+  });
+  assert.equal(realtimeSynced.tone, 'synced');
+  assert.equal(realtimeSynced.shortLabel, 'Cloud · #12');
+  assert.ok(realtimeSynced.label.includes('Realtime'));
+
+  const offlineState = getSupabaseSyncDisplayState({
+    isConfigured: true,
+    isBrowserOnline: false,
+    syncStatus: 'synced',
+    revision: 12,
+  });
+  assert.equal(offlineState.tone, 'offline');
 });

@@ -25,6 +25,7 @@ import {
   getSupabaseConfigInfo,
   mergeToSupabaseWorkspace,
   replaceMainDatabaseInSupabase,
+  subscribeSupabaseWorkspaceChanges,
   testSupabaseConnection,
   updateMainDriveConfigInSupabase,
   type SupabaseConfigInfo,
@@ -32,7 +33,11 @@ import {
 } from './supabase';
 
 export type { SupabaseConfigInfo, SupabaseDiagnosticsResult };
-export { getSupabaseConfigInfo, testSupabaseConnection };
+export {
+  getSupabaseConfigInfo,
+  subscribeSupabaseWorkspaceChanges,
+  testSupabaseConnection,
+};
 
 async function parseApiResponse<T>(res: Response, fallbackMsg: string): Promise<T> {
   const text = await res.text();
@@ -42,7 +47,7 @@ async function parseApiResponse<T>(res: Response, fallbackMsg: string): Promise<
   } catch {
     json = null;
   }
-  if (!res.ok) {
+  if (!res.ok || !json || typeof json !== 'object') {
     const errMsg =
       json && typeof json.error === 'string' ? json.error : fallbackMsg;
     throw new Error(errMsg);

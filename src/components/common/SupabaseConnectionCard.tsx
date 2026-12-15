@@ -99,7 +99,7 @@ export function SupabaseConnectionCard({
     diagnostics?.status === 'missing_tables' || diagnostics?.status === 'rls_denied';
 
   const statusHeadline = !config.isConfigured
-    ? 'Menunggu VITE_SUPABASE_ANON_KEY di Secrets'
+    ? 'Menunggu VITE_SUPABASE_ANON_KEY (Secrets / Netlify Environment Variables)'
     : diagnostics
     ? diagnostics.ok
       ? `Terhubung · Revisi #${diagnostics.revision ?? centralRevision} · ${diagnostics.classCount ?? classCount} kelas`
@@ -228,7 +228,9 @@ export function SupabaseConnectionCard({
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
                 1) Salin dan jalankan skrip SQL ini 1x di Supabase SQL Editor.{' '}
                 2) Tambahkan <span className="font-mono font-semibold">VITE_SUPABASE_ANON_KEY</span>{' '}
-                (Anon/Publishable Key proyek <span className="font-mono">{config.projectRef}</span>) pada pengaturan Secrets/Environment aplikasi
+                (Anon Key proyek <span className="font-mono">{config.projectRef}</span>) pada AI Studio Secrets atau{' '}
+                <strong>Netlify → Site configuration → Environment variables</strong> lalu{' '}
+                <strong>Clear cache and deploy site</strong> (karena file <span className="font-mono">.env</span> lokal tidak ikut terunggah ke Git)
                 {isAdmin ? ', lalu klik Uji Koneksi Supabase.' : '.'}
               </p>
             </div>

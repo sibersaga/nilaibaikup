@@ -71,6 +71,7 @@ import {
   mergeToCentralWorkspace,
   pushMainDatabaseToDrive,
   replaceMainDatabaseOnServer,
+  subscribeSupabaseWorkspaceChanges,
   syncFromMainDriveIfConnected,
   updateMainDriveConfigOnServer,
 } from './services/centralSync';
@@ -458,11 +459,18 @@ function NilaiBaikWorkspace() {
   );
 
   // Centralized server & Google Drive Main Database sync state
+  const supabaseConfig = useMemo(() => getSupabaseConfigInfo(), []);
   const [centralSyncStatus, setCentralSyncStatus] = useState<
     'loading' | 'syncing' | 'synced' | 'offline' | 'error'
   >(ENABLE_CLOUD_FIREBASE_SYNC ? 'synced' : 'loading');
   const [centralRevision, setCentralRevision] = useState<number>(0);
   const [centralUpdatedAt, setCentralUpdatedAt] = useState<string>('');
+  const [centralSyncError, setCentralSyncError] = useState<string | null>(null);
+  const [hasPendingCentralChanges, setHasPendingCentralChanges] = useState(false);
+  const [supabaseRealtimeConnected, setSupabaseRealtimeConnected] = useState(false);
+  const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true
+  );
   const [mainDriveSource, setMainDriveSource] = useState<MainDriveDatabaseRef | null>(
     null
   );
@@ -536,6 +544,8 @@ function NilaiBaikWorkspace() {
       centralRevisionRef.current = snapshot.revision;
       setCentralRevision(snapshot.revision);
       setCentralUpdatedAt(snapshot.updatedAt);
+      setCentralSyncError(null);
+      setHasPendingCentralChanges(false);
       setMainDriveSource(snapshot.mainDriveSource ?? null);
 
       const classMap = new Map<string, string>();
@@ -734,7 +744,8 @@ function NilaiBaikWorkspace() {
           ]);
         } catch (err) {
           console.warn('Central DB reload fallback to local IndexedDB:', err);
-          if (getSupabaseConfigInfo().isConfigured && resolvedClasses.length === 0) {
+          const hasSupabase = getSupabaseConfigInfo().isConfigured;
+          if (hasSupabase && resolvedClasses.length === 0) {
             const legacyFallback = await fetchLegacyServerWorkspace().catch(() => null);
             if (!cancelled && legacyFallback && legacyFallback.classes.length > 0) {
               resolvedClasses = legacyFallback.classes;
@@ -745,7 +756,14 @@ function NilaiBaikWorkspace() {
             }
           }
           if (!cancelled) {
-            setCentralSyncStatus(getSupabaseConfigInfo().isConfigured ? 'error' : 'offline');
+            setCentralSyncStatus(hasSupabase ? 'error' : 'offline');
+            setCentralSyncError(
+              !hasSupabase
+                ? 'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (Netlify Environment Variables / AI Studio Secrets).'
+                : err instanceof Error
+                ? err.message
+                : 'Gagal terhubung ke database Supabase.'
+            );
             lastSyncedFingerprintRef.current = buildCentralFingerprint({
               classes: resolvedClasses,
               teacherAccounts: resolvedTeachers,
@@ -1145,8 +1163,11 @@ function NilaiBaikWorkspace() {
       currentFp === lastSyncedFingerprintRef.current &&
       pendingDeletes.length === 0
     ) {
+      setHasPendingCentralChanges(false);
       return;
     }
+
+    setHasPendingCentralChanges(true);
 
     const timerId = window.setTimeout(async () => {
       const deletedToSend = [...deletedClassIdsRef.current];
@@ -1215,7 +1236,16 @@ function NilaiBaikWorkspace() {
         }
       } catch (err) {
         console.warn('Central DB merge failed, kept in IndexedDB:', err);
-        setCentralSyncStatus(getSupabaseConfigInfo().isConfigured ? 'error' : 'offline');
+        const hasSupabase = getSupabaseConfigInfo().isConfigured;
+        setCentralSyncStatus(hasSupabase ? 'error' : 'offline');
+        setCentralSyncError(
+          !hasSupabase
+            ? 'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini.'
+            : err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan perubahan ke Supabase.'
+        );
+        setHasPendingCentralChanges(false);
       } finally {
         isSavingCentralRef.current = false;
       }
@@ -1275,14 +1305,16 @@ function NilaiBaikWorkspace() {
           );
         }
       } catch (err) {
-        setCentralSyncStatus(getSupabaseConfigInfo().isConfigured ? 'error' : 'offline');
+        const hasSupabase = getSupabaseConfigInfo().isConfigured;
+        const msg = !hasSupabase
+          ? 'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (Netlify Environment Variables / AI Studio Secrets).'
+          : err instanceof Error
+          ? err.message
+          : 'Tidak dapat menghubungi database utama.';
+        setCentralSyncStatus(hasSupabase ? 'error' : 'offline');
+        setCentralSyncError(msg);
         if (!silent) {
-          notify(
-            'error',
-            err instanceof Error
-              ? err.message
-              : 'Tidak dapat menghubungi database utama.'
-          );
+          notify('error', msg);
         }
       }
     },
@@ -1396,10 +1428,12 @@ function NilaiBaikWorkspace() {
     notify,
   ]);
 
-  // Live background version check on focus & every 20s so multiple users stay synchronized without overwriting
+  // Live background version check, network listeners, & Supabase Realtime push subscription
   useEffect(() => {
     if (ENABLE_CLOUD_FIREBASE_SYNC) return;
     if (!isLoaded || !templatesLoaded) return;
+
+    let remoteTimerId: number | null = null;
 
     const checkRemoteRevision = async () => {
       if (isSavingCentralRef.current) return;
@@ -1421,10 +1455,23 @@ function NilaiBaikWorkspace() {
           const fresh = await fetchCentralWorkspace();
           applyCentralSnapshotToState(fresh);
           setCentralSyncStatus('synced');
+        } else {
+          setCentralSyncError(null);
+          setCentralSyncStatus((prev) => (prev === 'error' || prev === 'offline' ? 'synced' : prev));
         }
       } catch {
         // silent background check
       }
+    };
+
+    const scheduleRemoteCheck = () => {
+      if (remoteTimerId !== null) {
+        window.clearTimeout(remoteTimerId);
+      }
+      remoteTimerId = window.setTimeout(() => {
+        remoteTimerId = null;
+        void checkRemoteRevision();
+      }, 350);
     };
 
     const handleVisibilityOrFocus = () => {
@@ -1433,15 +1480,38 @@ function NilaiBaikWorkspace() {
       }
     };
 
+    const handleOnline = () => {
+      setIsBrowserOnline(true);
+      void checkRemoteRevision();
+    };
+
+    const handleOffline = () => {
+      setIsBrowserOnline(false);
+    };
+
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    const unsubscribeRealtime = subscribeSupabaseWorkspaceChanges(
+      scheduleRemoteCheck,
+      setSupabaseRealtimeConnected
+    );
+
     const intervalId = window.setInterval(() => {
       void checkRemoteRevision();
-    }, 20000);
+    }, 15000);
 
     return () => {
+      if (remoteTimerId !== null) {
+        window.clearTimeout(remoteTimerId);
+      }
+      unsubscribeRealtime();
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       window.clearInterval(intervalId);
     };
   }, [
@@ -2476,6 +2546,12 @@ function NilaiBaikWorkspace() {
           isLoadingSheets={isLoadingEmptySheets}
           centralSyncStatus={centralSyncStatus}
           centralRevision={centralRevision}
+          centralUpdatedAt={centralUpdatedAt}
+          centralSyncError={centralSyncError}
+          hasPendingCentralChanges={hasPendingCentralChanges}
+          supabaseRealtimeConnected={supabaseRealtimeConnected}
+          isBrowserOnline={isBrowserOnline}
+          isSupabaseConfigured={supabaseConfig.isConfigured}
           mainDriveSource={mainDriveSource}
           onReloadCentralDatabase={() => handleReloadCentralDatabase(false)}
           onToggleTheme={toggleTheme}
@@ -2579,6 +2655,13 @@ function NilaiBaikWorkspace() {
           layoutConfig={workspaceLayout}
           centralSyncStatus={centralSyncStatus}
           centralRevision={centralRevision}
+          centralUpdatedAt={centralUpdatedAt}
+          centralSyncError={centralSyncError}
+          hasPendingCentralChanges={hasPendingCentralChanges}
+          supabaseRealtimeConnected={supabaseRealtimeConnected}
+          isBrowserOnline={isBrowserOnline}
+          isSupabaseConfigured={supabaseConfig.isConfigured}
+          supabaseUrl={supabaseConfig.url}
           onReloadCentralDatabase={
             !ENABLE_CLOUD_FIREBASE_SYNC ? () => void handleReloadCentralDatabase(false) : undefined
           }

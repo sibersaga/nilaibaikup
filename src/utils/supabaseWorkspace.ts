@@ -144,7 +144,128 @@ CREATE POLICY "nilaibaik_classes_access"
   TO anon, authenticated
   USING (char_length(id) > 0)
   WITH CHECK (char_length(id) > 0 AND name IS NOT NULL);
+
+-- 6. Aktifkan Supabase Realtime agar perubahan antar-perangkat tampil real-time
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.workspace_global;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.workspace_classes;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+  END IF;
+END $$;
 `;
+
+export type SupabaseSyncDisplayTone =
+  | 'synced'
+  | 'syncing'
+  | 'offline'
+  | 'error'
+  | 'not_configured';
+
+export interface SupabaseSyncDisplayState {
+  tone: SupabaseSyncDisplayTone;
+  shortLabel: string;
+  label: string;
+  description: string;
+}
+
+export function getSupabaseSyncDisplayState(params: {
+  isConfigured: boolean;
+  isBrowserOnline: boolean;
+  syncStatus: 'loading' | 'syncing' | 'synced' | 'offline' | 'error';
+  hasPendingChanges?: boolean;
+  revision?: number;
+  realtimeConnected?: boolean;
+  errorMessage?: string | null;
+}): SupabaseSyncDisplayState {
+  const revision = params.revision ?? 0;
+  if (!params.isConfigured) {
+    if (params.syncStatus === 'synced' && !params.errorMessage) {
+      return {
+        tone: 'offline',
+        shortLabel: 'Server Lokal',
+        label: 'Database Lokal (Non-Supabase)',
+        description:
+          'VITE_SUPABASE_ANON_KEY belum dipasang. Aplikasi berjalan memakai server/penyimpanan lokal.',
+      };
+    }
+    return {
+      tone: 'not_configured',
+      shortLabel: 'Anon Key Kosong',
+      label: 'Supabase Anon Key Belum Terpasang',
+      description:
+        params.errorMessage ||
+        'VITE_SUPABASE_ANON_KEY belum terpasang di environment build (mis. Netlify Environment Variables / AI Studio Secrets). Data tersimpan lokal.',
+    };
+  }
+
+  if (!params.isBrowserOnline) {
+    return {
+      tone: 'offline',
+      shortLabel: 'Offline · Lokal',
+      label: 'Koneksi Terputus (Mode Lokal)',
+      description:
+        'Perangkat sedang offline. Perubahan disimpan sementara di perangkat dan akan disinkronkan saat online.',
+    };
+  }
+
+  if (params.syncStatus === 'loading') {
+    return {
+      tone: 'syncing',
+      shortLabel: 'Memuat Cloud...',
+      label: 'Memuat Database Supabase...',
+      description: 'Mengambil data kelas dan pengaturan terbaru dari Supabase.',
+    };
+  }
+
+  if (params.syncStatus === 'syncing' || params.hasPendingChanges) {
+    return {
+      tone: 'syncing',
+      shortLabel: 'Menyinkronkan...',
+      label: 'Menyinkronkan ke Supabase...',
+      description: 'Menyimpan perubahan terbaru ke cloud Supabase.',
+    };
+  }
+
+  if (params.syncStatus === 'error') {
+    return {
+      tone: 'error',
+      shortLabel: 'Gagal Sinkron',
+      label: 'Sinkronisasi Supabase Bermasalah',
+      description:
+        params.errorMessage ||
+        'Gagal menyinkronkan ke Supabase. Perubahan aman di cache perangkat.',
+    };
+  }
+
+  if (params.syncStatus === 'offline') {
+    return {
+      tone: 'offline',
+      shortLabel: 'Mode Lokal',
+      label: 'Mode Offline (Cache Lokal)',
+      description:
+        params.errorMessage ||
+        'Tidak dapat menjangkau Supabase. Data tersimpan di perangkat.',
+    };
+  }
+
+  return {
+    tone: 'synced',
+    shortLabel: revision > 0 ? `Cloud · #${revision}` : 'Cloud Tersinkron',
+    label: params.realtimeConnected
+      ? 'Supabase · Realtime Aktif'
+      : 'Supabase · Tersinkron',
+    description: params.realtimeConnected
+      ? 'Penyimpanan cloud terhubung secara real-time untuk seluruh admin & guru.'
+      : 'Seluruh perubahan terbaru sudah tersimpan di cloud Supabase.',
+  };
+}
 
 function parseNumericRevision(val: unknown, fallback = 0): number {
   if (typeof val === 'number' && Number.isFinite(val)) return val;

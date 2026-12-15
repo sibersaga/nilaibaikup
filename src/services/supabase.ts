@@ -95,10 +95,46 @@ function requireSupabaseClient(): SupabaseClient {
   const client = getSupabaseClient();
   if (!client) {
     throw new Error(
-      'Supabase belum dikonfigurasi: tambahkan VITE_SUPABASE_ANON_KEY di pengaturan Secrets.'
+      'Supabase belum dikonfigurasi: tambahkan VITE_SUPABASE_ANON_KEY di Secrets / Environment Variables.'
     );
   }
   return client;
+}
+
+export function subscribeSupabaseWorkspaceChanges(
+  onRemoteChange: () => void,
+  onStatusChange?: (connected: boolean) => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client) {
+    onStatusChange?.(false);
+    return () => {};
+  }
+
+  const channel = client
+    .channel('nilaibaik-workspace-realtime')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: SUPABASE_GLOBAL_TABLE },
+      () => {
+        onRemoteChange();
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: SUPABASE_CLASSES_TABLE },
+      () => {
+        onRemoteChange();
+      }
+    )
+    .subscribe((status) => {
+      onStatusChange?.(status === 'SUBSCRIBED');
+    });
+
+  return () => {
+    onStatusChange?.(false);
+    void client.removeChannel(channel);
+  };
 }
 
 export async function testSupabaseConnection(): Promise<SupabaseDiagnosticsResult> {
@@ -110,7 +146,7 @@ export async function testSupabaseConnection(): Promise<SupabaseDiagnosticsResul
       status: 'not_configured',
       url: info.url,
       message:
-        'VITE_SUPABASE_ANON_KEY belum diisi di Secrets. Tambahkan Anon Key proyek Supabase Anda terlebih dahulu.',
+        'VITE_SUPABASE_ANON_KEY belum terpasang pada build ini (AI Studio Secrets / Netlify Environment Variables).',
     };
   }
 

@@ -6,7 +6,6 @@ import {
   Download,
   FileSpreadsheet,
   GraduationCap,
-  HardDrive,
   Moon,
   Plus,
   RefreshCw,
@@ -26,6 +25,7 @@ import type {
   Phase,
   SchoolIdentity,
 } from '../../types/nilai';
+import { getSupabaseSyncDisplayState } from '../../utils/supabaseWorkspace';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 
 interface RolePortalViewProps {
@@ -36,6 +36,12 @@ interface RolePortalViewProps {
   isLoadingSheets: boolean;
   centralSyncStatus?: 'loading' | 'syncing' | 'synced' | 'offline' | 'error';
   centralRevision?: number;
+  centralUpdatedAt?: string;
+  centralSyncError?: string | null;
+  hasPendingCentralChanges?: boolean;
+  supabaseRealtimeConnected?: boolean;
+  isBrowserOnline?: boolean;
+  isSupabaseConfigured?: boolean;
   mainDriveSource?: MainDriveDatabaseRef | null;
   onReloadCentralDatabase?: () => Promise<void> | void;
   onToggleTheme: () => void;
@@ -62,6 +68,12 @@ export function RolePortalView({
   isLoadingSheets,
   centralSyncStatus = 'synced',
   centralRevision = 0,
+  centralUpdatedAt = '',
+  centralSyncError = null,
+  hasPendingCentralChanges = false,
+  supabaseRealtimeConnected = false,
+  isBrowserOnline = true,
+  isSupabaseConfigured,
   mainDriveSource = null,
   onReloadCentralDatabase,
   onToggleTheme,
@@ -149,51 +161,93 @@ export function RolePortalView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#17223B] text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
-              <HardDrive
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  centralSyncStatus === 'offline' || centralSyncStatus === 'error'
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-blue-700 dark:text-blue-400'
-                }`}
-              />
-              <span>
-                {centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'
-                  ? 'Menyinkronkan Supabase...'
-                  : centralSyncStatus === 'offline'
-                  ? 'Cache Lokal (Offline)'
-                  : centralSyncStatus === 'error'
-                  ? 'Supabase Perlu Setup'
-                  : getSupabaseConfigInfo().isConfigured
-                  ? 'Database Supabase'
-                  : 'Database Lokal (Menunggu Anon Key)'}
-              </span>
-              <span className="text-slate-300 dark:text-slate-600">·</span>
-              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                {centralRevision > 0 ? `#${centralRevision} · ` : ''}
-                {classes.length} Kelas
-              </span>
-              {onReloadCentralDatabase && (
-                <button
-                  type="button"
-                  onClick={() => void onReloadCentralDatabase()}
-                  disabled={centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'}
-                  title="Muat ulang database utama dari server & Google Drive"
-                  aria-label="Muat ulang database utama"
-                  className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 disabled:opacity-50"
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {(() => {
+              const resolvedConfigured =
+                isSupabaseConfigured ?? getSupabaseConfigInfo().isConfigured;
+              const portalSync = getSupabaseSyncDisplayState({
+                isConfigured: resolvedConfigured,
+                isBrowserOnline,
+                syncStatus: centralSyncStatus,
+                hasPendingChanges: hasPendingCentralChanges,
+                revision: centralRevision,
+                realtimeConnected: supabaseRealtimeConnected,
+                errorMessage: centralSyncError,
+              });
+              const updatedClock = (() => {
+                if (!centralUpdatedAt) return '';
+                const d = new Date(centralUpdatedAt);
+                if (Number.isNaN(d.getTime()) || d.getTime() === 0) return '';
+                return d.toLocaleTimeString('id-ID', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  hour12: false,
+                });
+              })();
+              return (
+                <div
+                  title={portalSync.description}
+                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium whitespace-nowrap ${
+                    portalSync.tone === 'synced'
+                      ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300'
+                      : portalSync.tone === 'syncing'
+                      ? 'border-blue-200 dark:border-blue-800/70 bg-blue-50/85 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300'
+                      : portalSync.tone === 'error'
+                      ? 'border-rose-300 dark:border-rose-800/80 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300'
+                      : 'border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                  }`}
                 >
-                  <RefreshCw
-                    className={`w-3 h-3 ${
-                      centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'
-                        ? 'animate-spin'
-                        : ''
-                    }`}
-                  />
-                  Muat Ulang
-                </button>
-              )}
-            </div>
+                  <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                    {portalSync.tone === 'synced' && (
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-60" />
+                    )}
+                    <span
+                      className={`relative inline-flex rounded-full h-2 w-2 ${
+                        portalSync.tone === 'synced'
+                          ? 'bg-emerald-500'
+                          : portalSync.tone === 'syncing'
+                          ? 'bg-blue-600 animate-pulse'
+                          : portalSync.tone === 'error'
+                          ? 'bg-rose-500'
+                          : 'bg-amber-500'
+                      }`}
+                    />
+                  </span>
+                  <span className="hidden sm:inline font-semibold">
+                    {portalSync.label}
+                  </span>
+                  <span className="sm:hidden font-semibold">
+                    {portalSync.shortLabel}
+                  </span>
+                  <span className="hidden md:inline text-slate-400 dark:text-slate-500">·</span>
+                  <span className="hidden md:inline font-mono font-bold tabular-nums">
+                    {centralRevision > 0 ? `#${centralRevision} · ` : ''}
+                    {classes.length} Kelas
+                    {updatedClock ? ` · ${updatedClock}` : ''}
+                  </span>
+                  {onReloadCentralDatabase && (
+                    <button
+                      type="button"
+                      onClick={() => void onReloadCentralDatabase()}
+                      disabled={centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'}
+                      title="Muat ulang database utama Supabase & Google Drive"
+                      aria-label="Muat ulang database utama"
+                      className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`w-3 h-3 ${
+                          centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'
+                            ? 'animate-spin'
+                            : ''
+                        }`}
+                      />
+                      <span className="hidden sm:inline">Muat Ulang</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             <button
               type="button"
