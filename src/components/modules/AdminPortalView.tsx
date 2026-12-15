@@ -95,6 +95,8 @@ import { AutoDriveBackupCard } from '../common/AutoDriveBackupCard';
 import { ClassBackupRestoreList } from '../common/ClassBackupRestoreList';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { GoogleSignInButton } from '../common/GoogleSignInButton';
+import { SupabaseConnectionCard } from '../common/SupabaseConnectionCard';
+import { getSupabaseConfigInfo } from '../../services/centralSync';
 
 interface AdminPortalViewProps {
   classes: ClassBundle[];
@@ -129,6 +131,7 @@ interface AdminPortalViewProps {
   onDisconnectGoogleWorkspace?: () => void;
   onManualCloudSync?: () => Promise<void>;
   onReloadCentralDatabase?: () => Promise<void> | void;
+  onMigrateLocalToSupabase?: () => Promise<void> | void;
   onSetMainDriveSource?: (ref: MainDriveDatabaseRef | null) => Promise<void> | void;
   onPullMainDriveDatabase?: () => Promise<void> | void;
   onPushMainDriveDatabase?: () => Promise<void> | void;
@@ -271,6 +274,7 @@ export function AdminPortalView({
   onDisconnectGoogleWorkspace,
   onManualCloudSync,
   onReloadCentralDatabase,
+  onMigrateLocalToSupabase,
   onSetMainDriveSource,
   onPullMainDriveDatabase,
   onPushMainDriveDatabase,
@@ -2022,6 +2026,18 @@ export function AdminPortalView({
       {/* TAB 4: DATABASE, BACKUP & RESTORE + SCHOOL IDENTITY */}
       {activeTab === 'database' && (
         <div className="space-y-6">
+          {!isCloudSyncEnabled && (
+            <SupabaseConnectionCard
+              centralSyncStatus={centralSyncStatus}
+              centralRevision={centralRevision}
+              classCount={classes.length}
+              isAdmin={true}
+              onMigrateLocalToSupabase={onMigrateLocalToSupabase}
+              onReloadCentralDatabase={onReloadCentralDatabase}
+              onNotify={onNotify}
+            />
+          )}
+
           {/* 1. Pusat Sinkronisasi & Database Utama Google Drive */}
           <section className="bg-white dark:bg-[#111A2E] rounded-2xl border border-slate-200/85 dark:border-slate-800 p-6 shadow-xs space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -2033,10 +2049,16 @@ export function AdminPortalView({
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     {isCloudSyncEnabled
                       ? 'Database Cloud & Koneksi Google Drive'
-                      : 'Database Server Terpusat & Database Utama Drive'}
+                      : getSupabaseConfigInfo().isConfigured
+                      ? 'Sinkronisasi Supabase & Koneksi Google Drive'
+                      : 'Database Terpusat & Koneksi Google Drive'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                    {isCloudSyncEnabled ? 'Status Cloud Firestore: ' : 'Status Database Terpusat: '}
+                    {isCloudSyncEnabled
+                      ? 'Status Cloud Firestore: '
+                      : getSupabaseConfigInfo().isConfigured
+                      ? 'Database Utama Supabase: '
+                      : 'Status Database Terpusat: '}
                     <strong className="text-slate-800 dark:text-slate-200">
                       {!isCloudSyncEnabled
                         ? centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'
@@ -2044,7 +2066,7 @@ export function AdminPortalView({
                           : centralSyncStatus === 'offline'
                           ? `Mode Offline · Cache Lokal (${classes.length} kelas)`
                           : centralSyncStatus === 'error'
-                          ? 'Gangguan koneksi server'
+                          ? 'Periksa koneksi / tabel Supabase'
                           : `Tersinkron Revisi #${centralRevision} (${classes.length} kelas)`
                         : cloudSyncStatus === 'syncing'
                         ? 'Menyinkronkan...'

@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ThemeMode } from '../../hooks/useTheme';
+import { getSupabaseConfigInfo } from '../../services/centralSync';
 import type { DriveFileInfo } from '../../services/googleWorkspace';
 import type {
   ClassBundle,
@@ -159,12 +160,14 @@ export function RolePortalView({
               />
               <span>
                 {centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'
-                  ? 'Menyinkronkan DB Utama...'
+                  ? 'Menyinkronkan Supabase...'
                   : centralSyncStatus === 'offline'
                   ? 'Cache Lokal (Offline)'
                   : centralSyncStatus === 'error'
-                  ? 'DB Server Terkendala'
-                  : 'Database Terpusat'}
+                  ? 'Supabase Perlu Setup'
+                  : getSupabaseConfigInfo().isConfigured
+                  ? 'Database Supabase'
+                  : 'Database Lokal (Menunggu Anon Key)'}
               </span>
               <span className="text-slate-300 dark:text-slate-600">·</span>
               <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">

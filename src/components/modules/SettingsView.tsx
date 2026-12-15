@@ -73,6 +73,8 @@ import { AutoDriveBackupCard } from '../common/AutoDriveBackupCard';
 import { ClassBackupRestoreList } from '../common/ClassBackupRestoreList';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { GoogleSignInButton } from '../common/GoogleSignInButton';
+import { SupabaseConnectionCard } from '../common/SupabaseConnectionCard';
+import { getSupabaseConfigInfo } from '../../services/centralSync';
 import { AcademicCalendarCard } from './AcademicCalendarCard';
 import { WorkspaceDesignerCard } from './WorkspaceDesignerCard';
 
@@ -101,6 +103,7 @@ interface SettingsViewProps {
   onSetTheme: (theme: ThemeMode) => void;
   onChangeLayoutConfig?: (next: WorkspaceLayoutConfig) => void;
   onReloadCentralDatabase?: () => Promise<void> | void;
+  onMigrateLocalToSupabase?: () => Promise<void> | void;
   onSetMainDriveSource?: (ref: MainDriveDatabaseRef | null) => Promise<void> | void;
   onPullMainDriveDatabase?: () => Promise<void> | void;
   onPushMainDriveDatabase?: () => Promise<void> | void;
@@ -169,6 +172,7 @@ export function SettingsView({
   onSetTheme,
   onChangeLayoutConfig,
   onReloadCentralDatabase,
+  onMigrateLocalToSupabase,
   onSetMainDriveSource,
   onPullMainDriveDatabase,
   onPushMainDriveDatabase,
@@ -881,6 +885,18 @@ export function SettingsView({
       {/* HUB 1: DATABASE, BACKUP & RESTORE (UNIFIED) */}
       {showDatabase && (
         <div className="space-y-6">
+          {!isCloudSyncEnabled && (
+            <SupabaseConnectionCard
+              centralSyncStatus={centralSyncStatus}
+              centralRevision={centralRevision}
+              classCount={allClasses.length}
+              isAdmin={isAdmin}
+              onMigrateLocalToSupabase={onMigrateLocalToSupabase}
+              onReloadCentralDatabase={onReloadCentralDatabase}
+              onNotify={onNotify}
+            />
+          )}
+
           {/* 1. Centralized Database, Main Drive Database & Google Drive Connection */}
           <section className="bg-white dark:bg-[#111A2E] rounded-2xl border border-slate-200/85 dark:border-slate-800 p-6 shadow-xs space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -892,12 +908,14 @@ export function SettingsView({
                   <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                     {isCloudSyncEnabled
                       ? `Database Cloud & Koneksi Google Drive (${isAdmin ? 'Admin' : 'Guru'})`
+                      : getSupabaseConfigInfo().isConfigured
+                      ? `Sinkronisasi Supabase & Google Drive (${isAdmin ? 'Admin' : 'Guru Kelas'})`
                       : `Database Terpusat & Database Utama Google Drive (${isAdmin ? 'Admin' : 'Guru Kelas'})`}
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-2xl leading-relaxed">
                     {isCloudSyncEnabled
                       ? `Seluruh data kelas (${allClasses.length} rombel) & template rapor tersimpan otomatis di Database Cloud Firestore dan IndexedDB lokal. Hubungkan akun Google secara terpisah untuk fitur cadangan Google Drive & Google Sheets.`
-                      : `Setiap kali aplikasi dibuka, data otomatis dimuat ulang dari database server terpusat (tanpa login akun). Penyimpanan dari beberapa perangkat atau akun Google digabungkan cerdas per kelas agar tidak saling menimpa.`}
+                      : `Setiap kali aplikasi dibuka, data otomatis dimuat ulang dari database utama Supabase per kelas. Penyimpanan dari beberapa perangkat dan cadangan Google Drive digabungkan cerdas per kelas agar tidak saling menimpa.`}
                   </p>
                 </div>
               </div>
@@ -973,6 +991,8 @@ export function SettingsView({
                 <div className="text-slate-500 dark:text-slate-400 font-medium">
                   {isCloudSyncEnabled
                     ? 'Database Cloud & Penyimpanan Lokal'
+                    : getSupabaseConfigInfo().isConfigured
+                    ? 'Status Database Utama Supabase (Per Kelas)'
                     : 'Status Database Terpusat (Gabung Cerdas Per Kelas)'}
                 </div>
                 <div className="font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
@@ -983,14 +1003,18 @@ export function SettingsView({
                       ? `Cloud tertunda · IndexedDB aktif (${allClasses.length} rombel)`
                       : `Cloud & IndexedDB Tersinkron (${allClasses.length} rombel)`
                     : centralSyncStatus === 'offline'
-                    ? `Mode Offline Lokal · menunggu server (${allClasses.length} rombel)`
+                    ? `Mode Offline Lokal · menunggu koneksi (${allClasses.length} rombel)`
+                    : centralSyncStatus === 'error'
+                    ? `Periksa koneksi / tabel Supabase (${allClasses.length} rombel)`
                     : centralSyncStatus === 'syncing'
-                    ? `Menggabungkan ke server (Revisi #${centralRevision})...`
-                    : `Tersinkron ke Server (Revisi #${centralRevision} · ${allClasses.length} rombel)`}
+                    ? `Menyinkronkan ke Supabase (Revisi #${centralRevision})...`
+                    : getSupabaseConfigInfo().isConfigured
+                    ? `Tersinkron ke Supabase (Revisi #${centralRevision} · ${allClasses.length} rombel)`
+                    : `Tersinkron Lokal (Revisi #${centralRevision} · ${allClasses.length} rombel)`}
                 </div>
                 {centralUpdatedAt && centralRevision > 0 && (
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-                    Pembaruan server: {new Date(centralUpdatedAt).toLocaleString('id-ID')}
+                    Pembaruan: {new Date(centralUpdatedAt).toLocaleString('id-ID')}
                   </div>
                 )}
               </div>

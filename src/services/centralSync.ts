@@ -19,6 +19,20 @@ import {
   updateDriveJsonBackup,
   updateFullDatabaseGoogleSheet,
 } from './googleWorkspace';
+import {
+  fetchWorkspaceFromSupabase,
+  fetchWorkspaceVersionFromSupabase,
+  getSupabaseConfigInfo,
+  mergeToSupabaseWorkspace,
+  replaceMainDatabaseInSupabase,
+  testSupabaseConnection,
+  updateMainDriveConfigInSupabase,
+  type SupabaseConfigInfo,
+  type SupabaseDiagnosticsResult,
+} from './supabase';
+
+export type { SupabaseConfigInfo, SupabaseDiagnosticsResult };
+export { getSupabaseConfigInfo, testSupabaseConnection };
 
 async function parseApiResponse<T>(res: Response, fallbackMsg: string): Promise<T> {
   const text = await res.text();
@@ -36,7 +50,7 @@ async function parseApiResponse<T>(res: Response, fallbackMsg: string): Promise<
   return json as T;
 }
 
-export async function fetchCentralWorkspace(): Promise<CentralWorkspaceSnapshot> {
+export async function fetchLegacyServerWorkspace(): Promise<CentralWorkspaceSnapshot> {
   const res = await fetch('/api/workspace', {
     method: 'GET',
     cache: 'no-store',
@@ -44,11 +58,21 @@ export async function fetchCentralWorkspace(): Promise<CentralWorkspaceSnapshot>
   });
   return parseApiResponse<CentralWorkspaceSnapshot>(
     res,
-    'Gagal memuat database utama dari server.'
+    'Gagal memuat database lama dari server.'
   );
 }
 
+export async function fetchCentralWorkspace(): Promise<CentralWorkspaceSnapshot> {
+  if (getSupabaseConfigInfo().isConfigured) {
+    return fetchWorkspaceFromSupabase();
+  }
+  return fetchLegacyServerWorkspace();
+}
+
 export async function fetchCentralWorkspaceVersion(): Promise<CentralWorkspaceVersionInfo> {
+  if (getSupabaseConfigInfo().isConfigured) {
+    return fetchWorkspaceVersionFromSupabase();
+  }
   const res = await fetch('/api/workspace/version', {
     method: 'GET',
     cache: 'no-store',
@@ -56,13 +80,16 @@ export async function fetchCentralWorkspaceVersion(): Promise<CentralWorkspaceVe
   });
   return parseApiResponse<CentralWorkspaceVersionInfo>(
     res,
-    'Gagal memeriksa versi database server.'
+    'Gagal memeriksa versi database.'
   );
 }
 
 export async function mergeToCentralWorkspace(
   payload: CentralMergePayload
 ): Promise<CentralWorkspaceSnapshot> {
+  if (getSupabaseConfigInfo().isConfigured) {
+    return mergeToSupabaseWorkspace(payload);
+  }
   const res = await fetch('/api/workspace/merge', {
     method: 'POST',
     cache: 'no-store',
@@ -84,6 +111,9 @@ export async function replaceMainDatabaseOnServer(params: {
   mainDriveSource?: MainDriveDatabaseRef | null;
   mergeExisting?: boolean;
 }): Promise<CentralWorkspaceSnapshot> {
+  if (getSupabaseConfigInfo().isConfigured) {
+    return replaceMainDatabaseInSupabase(params);
+  }
   const res = await fetch('/api/workspace/set-main-database', {
     method: 'POST',
     cache: 'no-store',
@@ -92,13 +122,16 @@ export async function replaceMainDatabaseOnServer(params: {
   });
   return parseApiResponse<CentralWorkspaceSnapshot>(
     res,
-    'Gagal menetapkan database utama di server.'
+    'Gagal menetapkan database utama.'
   );
 }
 
 export async function updateMainDriveConfigOnServer(
   mainDriveSource: MainDriveDatabaseRef | null
 ): Promise<CentralWorkspaceSnapshot> {
+  if (getSupabaseConfigInfo().isConfigured) {
+    return updateMainDriveConfigInSupabase(mainDriveSource);
+  }
   const res = await fetch('/api/workspace/main-drive-config', {
     method: 'POST',
     cache: 'no-store',

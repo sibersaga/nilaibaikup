@@ -66,6 +66,8 @@ import {
 import {
   fetchCentralWorkspace,
   fetchCentralWorkspaceVersion,
+  fetchLegacyServerWorkspace,
+  getSupabaseConfigInfo,
   mergeToCentralWorkspace,
   pushMainDatabaseToDrive,
   replaceMainDatabaseOnServer,
@@ -650,18 +652,57 @@ function NilaiBaikWorkspace() {
             Boolean(serverSnapshot.globalSchoolIdentity?.schoolName?.trim()) ||
             Boolean(serverSnapshot.mainDriveSource);
 
-          // One-time auto-migration from browser-local IndexedDB to central server DB if server starts empty
-          if (!serverHasData && localCleanClasses.length > 0) {
-            serverSnapshot = await mergeToCentralWorkspace({
-              classes: localCleanClasses,
-              activeClassId: localValidActive,
-              teacherAccounts: localTeachers,
-              globalSchoolIdentity: localIdentity,
-              raporTemplates: parsedTemplates,
-              scopeRole: 'admin',
-              mergeMode: 'non_destructive',
-            });
-            if (cancelled) return;
+          // One-time auto-migration from legacy server DB / browser-local IndexedDB when Supabase or central DB starts empty
+          if (!serverHasData) {
+            let legacySnapshot: CentralWorkspaceSnapshot | null = null;
+            if (getSupabaseConfigInfo().isConfigured) {
+              legacySnapshot = await fetchLegacyServerWorkspace().catch(() => null);
+            }
+            const legacyHasData =
+              Boolean(legacySnapshot) &&
+              ((legacySnapshot?.classes.length ?? 0) > 0 ||
+                Boolean(legacySnapshot?.globalSchoolIdentity?.schoolName?.trim()) ||
+                Boolean(legacySnapshot?.mainDriveSource) ||
+                (legacySnapshot?.teacherAccounts?.length ?? 0) > 0);
+
+            if (legacyHasData && legacySnapshot) {
+              const combinedClasses =
+                localCleanClasses.length > 0
+                  ? [
+                      ...legacySnapshot.classes,
+                      ...localCleanClasses.filter(
+                        (lc) => !legacySnapshot.classes.some((sc) => sc.meta.id === lc.meta.id)
+                      ),
+                    ]
+                  : legacySnapshot.classes;
+              serverSnapshot = await mergeToCentralWorkspace({
+                classes: combinedClasses,
+                activeClassId: legacySnapshot.activeClassId || localValidActive,
+                teacherAccounts:
+                  legacySnapshot.teacherAccounts.length > 0
+                    ? legacySnapshot.teacherAccounts
+                    : localTeachers,
+                globalSchoolIdentity: legacySnapshot.globalSchoolIdentity?.schoolName?.trim()
+                  ? legacySnapshot.globalSchoolIdentity
+                  : localIdentity,
+                raporTemplates: legacySnapshot.raporTemplates ?? parsedTemplates,
+                mainDriveSource: legacySnapshot.mainDriveSource,
+                scopeRole: 'admin',
+                mergeMode: 'non_destructive',
+              });
+              if (cancelled) return;
+            } else if (localCleanClasses.length > 0) {
+              serverSnapshot = await mergeToCentralWorkspace({
+                classes: localCleanClasses,
+                activeClassId: localValidActive,
+                teacherAccounts: localTeachers,
+                globalSchoolIdentity: localIdentity,
+                raporTemplates: parsedTemplates,
+                scopeRole: 'admin',
+                mergeMode: 'non_destructive',
+              });
+              if (cancelled) return;
+            }
           }
 
           resolvedClasses = serverSnapshot.classes;
@@ -693,8 +734,18 @@ function NilaiBaikWorkspace() {
           ]);
         } catch (err) {
           console.warn('Central DB reload fallback to local IndexedDB:', err);
+          if (getSupabaseConfigInfo().isConfigured && resolvedClasses.length === 0) {
+            const legacyFallback = await fetchLegacyServerWorkspace().catch(() => null);
+            if (!cancelled && legacyFallback && legacyFallback.classes.length > 0) {
+              resolvedClasses = legacyFallback.classes;
+              resolvedActive = legacyFallback.activeClassId || legacyFallback.classes[0]?.meta.id || '';
+              resolvedTeachers = legacyFallback.teacherAccounts;
+              resolvedIdentity = legacyFallback.globalSchoolIdentity;
+              resolvedTemplates = legacyFallback.raporTemplates;
+            }
+          }
           if (!cancelled) {
-            setCentralSyncStatus('offline');
+            setCentralSyncStatus(getSupabaseConfigInfo().isConfigured ? 'error' : 'offline');
             lastSyncedFingerprintRef.current = buildCentralFingerprint({
               classes: resolvedClasses,
               teacherAccounts: resolvedTeachers,
@@ -1164,7 +1215,7 @@ function NilaiBaikWorkspace() {
         }
       } catch (err) {
         console.warn('Central DB merge failed, kept in IndexedDB:', err);
-        setCentralSyncStatus('offline');
+        setCentralSyncStatus(getSupabaseConfigInfo().isConfigured ? 'error' : 'offline');
       } finally {
         isSavingCentralRef.current = false;
       }
@@ -1224,19 +1275,76 @@ function NilaiBaikWorkspace() {
           );
         }
       } catch (err) {
-        setCentralSyncStatus('offline');
+        setCentralSyncStatus(getSupabaseConfigInfo().isConfigured ? 'error' : 'offline');
         if (!silent) {
           notify(
             'error',
             err instanceof Error
               ? err.message
-              : 'Tidak dapat menghubungi server database terpusat.'
+              : 'Tidak dapat menghubungi database utama.'
           );
         }
       }
     },
     [applyCentralSnapshotToState, effectiveRole, notify]
   );
+
+  const handleMigrateLocalToSupabase = useCallback(async () => {
+    if (!getSupabaseConfigInfo().isConfigured) {
+      notify(
+        'error',
+        'VITE_SUPABASE_ANON_KEY belum dikonfigurasi di Secrets aplikasi.'
+      );
+      return;
+    }
+    setCentralSyncStatus('syncing');
+    try {
+      const legacy = await fetchLegacyServerWorkspace().catch(() => null);
+      const classMap = new Map<string, ClassBundle>();
+      for (const c of legacy?.classes ?? []) {
+        if (c?.meta?.id) classMap.set(c.meta.id, c);
+      }
+      for (const c of classes) {
+        if (c?.meta?.id) classMap.set(c.meta.id, c);
+      }
+      const snapshot = await mergeToCentralWorkspace({
+        classes: Array.from(classMap.values()),
+        activeClassId: resolvedActiveClassId || legacy?.activeClassId || undefined,
+        teacherAccounts:
+          teacherAccounts.length > 0 ? teacherAccounts : legacy?.teacherAccounts,
+        globalSchoolIdentity: globalSchoolIdentity.schoolName?.trim()
+          ? globalSchoolIdentity
+          : legacy?.globalSchoolIdentity,
+        raporTemplates,
+        mainDriveSource: mainDriveSource ?? legacy?.mainDriveSource ?? undefined,
+        scopeRole: 'admin',
+        mergeMode: 'non_destructive',
+      });
+      applyCentralSnapshotToState(snapshot);
+      setCentralSyncStatus('synced');
+      notify(
+        'success',
+        `Migrasi ke Supabase berhasil (${snapshot.classes.length} kelas · Revisi #${snapshot.revision}).`
+      );
+    } catch (err) {
+      setCentralSyncStatus('error');
+      notify(
+        'error',
+        err instanceof Error
+          ? err.message
+          : 'Gagal memigrasikan data lokal ke Supabase.'
+      );
+    }
+  }, [
+    applyCentralSnapshotToState,
+    classes,
+    globalSchoolIdentity,
+    mainDriveSource,
+    notify,
+    raporTemplates,
+    resolvedActiveClassId,
+    teacherAccounts,
+  ]);
 
   // Auto-pull newer updates from linked Main Google Drive database when Drive token is ready
   useEffect(() => {
@@ -2525,6 +2633,9 @@ function NilaiBaikWorkspace() {
               onReloadCentralDatabase={
                 !ENABLE_CLOUD_FIREBASE_SYNC ? () => handleReloadCentralDatabase(false) : undefined
               }
+              onMigrateLocalToSupabase={
+                !ENABLE_CLOUD_FIREBASE_SYNC ? handleMigrateLocalToSupabase : undefined
+              }
               onSetMainDriveSource={!ENABLE_CLOUD_FIREBASE_SYNC ? handleSetMainDriveSource : undefined}
               onPullMainDriveDatabase={!ENABLE_CLOUD_FIREBASE_SYNC ? handlePullMainDriveDatabase : undefined}
               onPushMainDriveDatabase={!ENABLE_CLOUD_FIREBASE_SYNC ? handlePushMainDriveDatabase : undefined}
@@ -2916,6 +3027,9 @@ function NilaiBaikWorkspace() {
                   onChangeLayoutConfig={handleChangeWorkspaceLayout}
                   onReloadCentralDatabase={
                     !ENABLE_CLOUD_FIREBASE_SYNC ? () => handleReloadCentralDatabase(false) : undefined
+                  }
+                  onMigrateLocalToSupabase={
+                    !ENABLE_CLOUD_FIREBASE_SYNC ? handleMigrateLocalToSupabase : undefined
                   }
                   onSetMainDriveSource={!ENABLE_CLOUD_FIREBASE_SYNC ? handleSetMainDriveSource : undefined}
                   onPullMainDriveDatabase={!ENABLE_CLOUD_FIREBASE_SYNC ? handlePullMainDriveDatabase : undefined}

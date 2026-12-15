@@ -274,8 +274,8 @@ export function TopBar({
                 type="button"
                 onClick={onReloadCentralDatabase}
                 disabled={centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'}
-                title={`Muat ulang database utama server (Revisi #${centralRevision})`}
-                aria-label="Muat ulang database utama server"
+                title={`Muat ulang database utama Supabase (Revisi #${centralRevision})`}
+                aria-label="Muat ulang database utama Supabase"
                 className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   centralSyncStatus === 'offline' || centralSyncStatus === 'error'
                     ? 'border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
@@ -286,6 +286,8 @@ export function TopBar({
                   className={`w-3.5 h-3.5 shrink-0 ${
                     centralSyncStatus === 'loading' || centralSyncStatus === 'syncing'
                       ? 'animate-spin text-blue-600 dark:text-blue-400'
+                      : centralSyncStatus === 'offline' || centralSyncStatus === 'error'
+                      ? 'text-amber-600 dark:text-amber-400'
                       : 'text-emerald-600 dark:text-emerald-400'
                   }`}
                 />
@@ -296,7 +298,9 @@ export function TopBar({
                     ? 'Menyimpan...'
                     : centralSyncStatus === 'offline'
                     ? 'Mode Lokal'
-                    : `DB #${centralRevision}`}
+                    : centralSyncStatus === 'error'
+                    ? 'Setup DB'
+                    : `Supabase #${centralRevision}`}
                 </span>
               </button>
             )}
